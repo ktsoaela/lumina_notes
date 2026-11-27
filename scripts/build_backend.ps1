@@ -1,3 +1,4 @@
+# scripts/build_backend.ps1
 # Build the FastAPI backend (PyInstaller onedir): LuminaApi.exe + dist in bundle.
 # Electron loads http://127.0.0.1:58888 in production (see electron/main.cjs).
 #

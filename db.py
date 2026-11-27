@@ -35,11 +35,12 @@ else:
 
 
 def _default_sqlite_path() -> Path:
+    configured_path = os.environ.get("DATABASE_PATH")
+    if configured_path:
+        return Path(configured_path).expanduser().resolve()
     if IS_FROZEN:
         return Path(sys.executable).resolve().parent / "database.sqlite"
     root = Path(__file__).resolve().parent
-    if os.environ.get("DATABASE_PATH"):
-        return Path(os.environ["DATABASE_PATH"]).expanduser().resolve()
     return root / "database.sqlite"
 
 
@@ -263,6 +264,21 @@ def connect(*, timeout: float | None = None) -> Connection:
         raw = psycopg.connect(DATABASE_URL, row_factory=dict_row)
         raw.autocommit = False
         return Connection(raw, "postgres")
+    if IS_FROZEN and os.environ.get("DATABASE_PATH"):
+        legacy_path = Path(sys.executable).resolve().parent / "database.sqlite"
+        if (
+            legacy_path != SQLITE_PATH
+            and legacy_path.is_file()
+            and not SQLITE_PATH.exists()
+        ):
+            SQLITE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            source = sqlite3.connect(str(legacy_path))
+            target = sqlite3.connect(str(SQLITE_PATH))
+            try:
+                source.backup(target)
+            finally:
+                target.close()
+                source.close()
     kwargs: dict[str, Any] = {"check_same_thread": False}
     if timeout is not None:
         kwargs["timeout"] = timeout

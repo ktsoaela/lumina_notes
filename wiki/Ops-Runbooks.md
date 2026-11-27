@@ -4,7 +4,11 @@
 
 ### SQLite (desktop / local)
 
-App data is one file (`database.sqlite` or `DATABASE_PATH`).
+App data is one file (`database.sqlite` or `DATABASE_PATH`). Electron desktop
+stores it under Electron's per-user `userData` directory (under `%APPDATA%` on
+Windows); the first launch migrates a legacy database from beside the bundled
+backend executable if one exists. A standalone backend defaults to the
+executable's directory, while `DATABASE_PATH` overrides either default.
 
 **Backup**
 ```bash

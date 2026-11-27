@@ -132,6 +132,8 @@ async function startBackend() {
   // Opt-in LAN bind so Profile → Connect phone QR works over Wi‑Fi.
   // Override with LUMINA_HOST=127.0.0.1 to keep loopback-only.
   const luminaHost = process.env.LUMINA_HOST || "0.0.0.0";
+  const databasePath = path.join(app.getPath("userData"), "database.sqlite");
+  fs.mkdirSync(path.dirname(databasePath), { recursive: true });
   backendProc = spawn(exe, [], {
     cwd: path.dirname(exe),
     stdio: ["ignore", "pipe", "pipe"],
@@ -140,6 +142,7 @@ async function startBackend() {
       ...process.env,
       PORT: String(API_PORT),
       LUMINA_HOST: luminaHost,
+      DATABASE_PATH: databasePath,
     },
   });
   let stderr = "";

@@ -22,7 +22,7 @@
     "build:backend:posix": "bash scripts/build_backend.sh",
     "build:desktop": "scripts\\build_desktop.bat",
     "build:electron:app": "npm run build && npm run build:backend && electron-builder --win",
-    "build:win": "npm run build && npm run build:backend && electron-builder --win",
+    "build:win": "npm run build && npm run build:backend && electron-builder --win nsis",
     "build:mac": "npm run build && npm run build:backend:posix && electron-builder --mac",
     "build:installer": "scripts\\build_installer.bat",
     "cap:sync": "npm run build:mobile && npx cap sync android",
@@ -106,6 +106,7 @@
     },
     "icon": "src/assets/book_colour_no_outline.png",
     "files": [
+      "dist/**/*",
       "electron/**/*",
       "src/assets/**/*",
       "!node_modules/**"
@@ -122,8 +123,13 @@
     ],
     "win": {
       "target": [
-        "portable"
-      ]
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Lumina-Notes-Setup-${version}.${ext}"
     },
     "portable": {
       "artifactName": "Lumina-Notes.${ext}"
@@ -146,7 +152,11 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Lumina Notes",
+      "deleteAppDataOnUninstall": false
     }
   }
 }

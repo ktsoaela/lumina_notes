@@ -15,6 +15,10 @@ coverage/
 !.env.bravo.example
 !.env.alpha.example
 
+!build/
+build/*
+!build/icon.ico
+
 # Local app data — never commit (accounts / notes)
 *.sqlite
 *.sqlite3
