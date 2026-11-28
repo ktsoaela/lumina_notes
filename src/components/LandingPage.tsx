@@ -37,9 +37,9 @@ export default function LandingPage({
   viewDemoLoading = false,
 }: LandingPageProps) {
   const [latestLabel, setLatestLabel] = useState('Latest');
-  const [winUrl, setWinUrl] = useState(LATEST_DOWNLOAD.windows);
-  const [apkUrl, setApkUrl] = useState(LATEST_DOWNLOAD.android);
-  const [releasePage, setReleasePage] = useState(RELEASES_LATEST_PAGE);
+  const [winUrl, setWinUrl] = useState<string>(LATEST_DOWNLOAD.windows);
+  const [apkUrl, setApkUrl] = useState<string>(LATEST_DOWNLOAD.android);
+  const [releasePage, setReleasePage] = useState<string>(RELEASES_LATEST_PAGE);
 
   useEffect(() => {
     const ac = new AbortController();
