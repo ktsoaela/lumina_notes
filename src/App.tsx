@@ -135,11 +135,7 @@ export default function App() {
 
   const isCompact = useIsCompactLayout();
   const [dualPageOpen, setDualPageOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<EditorViewMode>(() =>
-    typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches
-      ? 'preview'
-      : 'split'
-  );
+  const [viewMode, setViewMode] = useState<EditorViewMode>('preview');
   const [isSidebarVisible, setIsSidebarVisible] = useState(() =>
     typeof window === 'undefined'
       ? true

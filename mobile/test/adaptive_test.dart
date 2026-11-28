@@ -65,11 +65,12 @@ void main() {
     expect(find.byKey(const Key('navPane')), findsOneWidget);
     expect(find.text('Select a page'), findsOneWidget);
     await _tap(tester, find.text('Getting started'));
-    // Page list stays visible next to the editor.
+    // Page list stays visible next to the page viewer (preview by default).
     expect(find.text('Second'), findsOneWidget);
-    expect(find.byKey(const Key('pageContent')), findsOneWidget);
-    // Switching pages swaps the editor content.
+    expect(find.text('Hello'), findsOneWidget);
+    // Switching pages swaps the viewer content.
     await _tap(tester, find.text('Second'));
+    await _tap(tester, find.text('Edit'));
     final content = tester.widget<TextField>(find.byKey(const Key('pageContent')));
     expect(content.controller!.text, 'two');
   });
@@ -79,25 +80,27 @@ void main() {
     await _toPages(tester);
     expect(find.byKey(const Key('navPane')), findsNothing);
     await _tap(tester, find.text('Getting started'));
-    expect(find.byKey(const Key('pageContent')), findsOneWidget);
+    expect(find.text('Hello'), findsOneWidget);
     expect(find.text('Second'), findsNothing); // list is behind the pushed editor
   });
 
-  testWidgets('preview renders markdown', (tester) async {
+  testWidgets('preview is default and edit button switches to markdown editor', (tester) async {
     await _pump(tester, const Size(400, 800));
     await _toPages(tester);
     await _tap(tester, find.text('Getting started'));
-    await _tap(tester, find.text('Preview'));
     expect(find.byKey(const Key('pageContent')), findsNothing);
     expect(find.text('Hello'), findsOneWidget); // "# Hello" rendered as a heading
     await _tap(tester, find.text('Edit'));
     expect(find.byKey(const Key('pageContent')), findsOneWidget);
+    await _tap(tester, find.text('Preview'));
+    expect(find.byKey(const Key('pageContent')), findsNothing);
   });
 
   testWidgets('open editor picks up a synced change when there are no local edits', (tester) async {
     final local = await _pump(tester, const Size(400, 800));
     await _toPages(tester);
     await _tap(tester, find.text('Second'));
+    await _tap(tester, find.text('Edit'));
     await tester.runAsync(() => local.applyRemote(
           pages: [const NotePage(id: 'page-2', sectionId: 'sec-1', title: 'Second', content: 'from desktop')],
         ));

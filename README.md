@@ -115,15 +115,34 @@ npx playwright test e2e/docs-screenshots.spec.ts --workers=1
 
 ## Desktop & mobile packages
 
-| Platform | Command / doc |
-|----------|----------------|
-| Windows installer | `npm run build:win` / `npm run build:installer` |
-| macOS | `npm run build:mac` (on macOS) |
-| Android / iOS (Flutter, primary) | `cd mobile && flutter build apk --release` — see [mobile/README.md](mobile/README.md) |
-| Android APK (Capacitor web shell) | `npm run build:apk` |
-| Sync & packaging notes | [docs/PACKAGING.md](docs/PACKAGING.md) |
+### Build locally
 
-Artifacts appear under `release/electron/` and Android Studio / Gradle output paths (see packaging doc).
+| Platform | Command | Output |
+|----------|---------|--------|
+| Windows `.exe` installer (NSIS) | `npm run build:win` | `release/electron/Lumina-Notes-Setup-<version>.exe` |
+| Android `.apk` (Flutter, primary) | `npm run build:flutter:apk` | `release/android/Lumina-Notes-android.apk` |
+| Both `.exe` + `.apk` (sequential) | `npm run build:all` | `release/electron/` + `release/android/` |
+| macOS `.dmg` / `.zip` | `npm run build:mac` (on macOS) | `release/electron/` |
+| Android `.apk` (Capacitor fallback) | `npm run build:apk` | `android/app/build/outputs/apk/` |
+
+### Build & release on GitHub (one command)
+
+Instead of compiling locally, let GitHub Actions build the Windows `.exe`, macOS `.dmg`/`.zip`, and Android `.apk` and attach them to a GitHub Release automatically:
+
+```bash
+# 1. Commit your changes, then run one command with the new version:
+npm run release -- 1.3.1
+```
+
+This bumps `package.json`, `package-lock.json`, and `mobile/pubspec.yaml`, commits, tags `v1.3.1`, and pushes the branch and tag. Pushing a `v*` tag triggers [`.github/workflows/desktop-release.yml`](.github/workflows/desktop-release.yml), which builds all packages and publishes them to [GitHub Releases](https://github.com/ktsoaela/lumina_notes/releases).
+
+To trigger a test build on GitHub Actions **without** creating a new release tag (requires [GitHub CLI `gh`](https://cli.github.com/)):
+
+```bash
+npm run release:gh
+```
+
+See [docs/PACKAGING.md](docs/PACKAGING.md) and [mobile/README.md](mobile/README.md) for signing, sync, and packaging details.
 
 ---
 
@@ -185,4 +204,4 @@ See [wiki/Kubernetes.md](wiki/Kubernetes.md) and [wiki/Ops-Runbooks.md](wiki/Ops
 
 MIT © Khotso Tsoaela
 
-Notebook icon: [Flaticon](https://www.flaticon.com/free-icon/book_2015630)
+

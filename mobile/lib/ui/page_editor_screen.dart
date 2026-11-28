@@ -42,7 +42,7 @@ class _PageEditorScreenState extends State<PageEditorScreen> {
   _SaveState _state = _SaveState.saved;
   String? _saveError;
   Future<void>? _inFlight;
-  bool _preview = false;
+  bool _preview = true;
   bool _deleted = false;
 
   @override

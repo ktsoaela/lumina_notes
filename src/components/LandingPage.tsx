@@ -64,7 +64,7 @@ export default function LandingPage({
       <nav className="fixed top-0 z-50 w-full border-b border-gray-100 bg-white/80 backdrop-blur-md dark:border-[var(--app-border)] dark:bg-[var(--app-surface)]/95">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2 font-bold text-xl text-brand-700 dark:text-brand-300">
-            <Logo className="h-9 w-auto" />
+            <Logo variant="colour" className="h-9 w-auto" />
             <span>Lumina Notes</span>
           </div>
           <div className="hidden md:flex items-center gap-8 text-sm font-medium text-gray-600 dark:text-[var(--app-fg)]/90">
@@ -351,7 +351,7 @@ export default function LandingPage({
       <footer className="py-12 border-t border-[var(--app-border)]">
         <div className="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-8">
           <div className="flex items-center gap-2 font-bold text-xl text-brand-700 dark:text-brand-300">
-            <Logo className="h-9 w-auto" />
+            <Logo variant="colour" className="h-9 w-auto" />
             <span>Lumina Notes</span>
           </div>
           <div className="flex flex-wrap items-center gap-8 text-sm text-gray-500 dark:text-[var(--app-muted)]">

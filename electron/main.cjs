@@ -199,8 +199,10 @@ async function loadAppUrl(win, query, attempts = 5) {
   const url = appUrl(query);
   let lastErr;
   for (let i = 0; i < attempts; i++) {
+    if (!win || win.isDestroyed()) return;
     try {
       await win.loadURL(url);
+      if (!win || win.isDestroyed()) return;
       // Drop a saved sync URL of http://0.0.0.0 — Chromium cannot open that host.
       try {
         await win.webContents.executeJavaScript(`(() => {
@@ -215,12 +217,14 @@ async function loadAppUrl(win, query, attempts = 5) {
       }
       return;
     } catch (err) {
+      if (!win || win.isDestroyed()) return;
       lastErr = err;
       const code = err && err.code;
       if (code !== "ERR_ABORTED" && code !== "ERR_FAILED") throw err;
       await new Promise((r) => setTimeout(r, 400 * (i + 1)));
     }
   }
+  if (!win || win.isDestroyed()) return;
   throw lastErr;
 }
 
@@ -447,23 +451,16 @@ async function createStickyWindow() {
 async function createWindow() {
   if (isDev()) {
     await waitForServer("http://127.0.0.1:5173/");
-    mainWindow = new BrowserWindow({
-      width: 1200,
-      height: 800,
-      icon: windowIcon(),
-      webPreferences: webPrefs(),
-    });
-    await loadAppUrl(mainWindow, "desktop=1");
   } else {
     await startBackend();
-    mainWindow = new BrowserWindow({
-      width: 1200,
-      height: 800,
-      icon: windowIcon(),
-      webPreferences: webPrefs(),
-    });
-    await loadAppUrl(mainWindow, "desktop=1");
   }
+
+  mainWindow = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    icon: windowIcon(),
+    webPreferences: webPrefs(),
+  });
 
   mainWindow.on("closed", () => {
     mainWindow = null;
@@ -471,6 +468,9 @@ async function createWindow() {
       stickyWindow.close();
     }
   });
+
+  await loadAppUrl(mainWindow, "desktop=1");
+  if (!mainWindow || mainWindow.isDestroyed()) return;
 
   // Sticky is nice-to-have; don't kill the main app if Win transparency/GPU flakes.
   if (readDesktopPrefs().stickyEnabled) {
@@ -854,6 +854,7 @@ ipcMain.on("lumina:page-sync", (event, patch) => {
 async function boot() {
   try {
     await createWindow();
+    if (!mainWindow || mainWindow.isDestroyed()) return;
     try {
       createTray();
     } catch (err) {

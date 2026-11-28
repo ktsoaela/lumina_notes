@@ -62,9 +62,12 @@ Future<void> _openEditor(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('tap through hierarchy opens editor with page content', (tester) async {
+  testWidgets('tap through hierarchy opens preview by default and can switch to edit', (tester) async {
     await _pumpSignedIn(tester);
     await _openEditor(tester);
+    expect(find.byKey(const Key('pageContent')), findsNothing);
+    expect(find.text('Hello'), findsOneWidget);
+    await _tap(tester, find.text('Edit'));
     final content = tester.widget<TextField>(find.byKey(const Key('pageContent')));
     expect(content.controller!.text, '# Hello');
     final title = tester.widget<TextField>(find.byKey(const Key('pageTitle')));
@@ -74,6 +77,7 @@ void main() {
   testWidgets('typing in editor saves locally after debounce and queues a push', (tester) async {
     final local = await _pumpSignedIn(tester);
     await _openEditor(tester);
+    await _tap(tester, find.text('Edit'));
     await tester.enterText(find.byKey(const Key('pageContent')), 'New text');
     await tester.pump(const Duration(milliseconds: 300));
     expect(await tester.runAsync(() => local.page('page-1')).then((p) => p!.content), '# Hello');
