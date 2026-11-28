@@ -130,11 +130,18 @@ npx playwright test e2e/docs-screenshots.spec.ts --workers=1
 Instead of compiling locally, let GitHub Actions build the Windows `.exe`, macOS `.dmg`/`.zip`, and Android `.apk` and attach them to a GitHub Release automatically:
 
 ```bash
-# 1. Commit your changes, then run one command with the new version:
-npm run release -- 1.3.1
+# Commit your changes, then run ONE command:
+npm run release                  # auto-bumps patch (e.g. 1.4.0 -> 1.4.1)
+npm run release -- minor         # auto-bumps minor (e.g. 1.4.0 -> 1.5.0)
+npm run release -- 1.5.0         # or specify an exact version
+npm run release -- patch -Watch  # also stream GitHub Actions progress live
 ```
 
-This bumps `package.json`, `package-lock.json`, and `mobile/pubspec.yaml`, commits, tags `v1.3.1`, and pushes the branch and tag. Pushing a `v*` tag triggers [`.github/workflows/desktop-release.yml`](.github/workflows/desktop-release.yml), which builds all packages and publishes them to [GitHub Releases](https://github.com/ktsoaela/lumina_notes/releases).
+What `npm run release` does automatically:
+1. Runs `git pull --rebase` so your branch is up to date with `origin`.
+2. Runs `npm run lint` (`tsc --noEmit`) and `npm test` (Vitest) before bumping anything.
+3. Bumps `package.json`, `package-lock.json`, `mobile/pubspec.yaml`, and `mobile/lib/version.dart` in sync.
+4. Commits, creates tag `v<version>`, and pushes branch + tag to GitHub, triggering [`.github/workflows/desktop-release.yml`](.github/workflows/desktop-release.yml) to build and publish all packages to [GitHub Releases](https://github.com/ktsoaela/lumina_notes/releases).
 
 To trigger a test build on GitHub Actions **without** creating a new release tag (requires [GitHub CLI `gh`](https://cli.github.com/)):
 
