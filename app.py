@@ -1,11 +1,13 @@
 """Lumina Notes API: FastAPI + SQLite (desktop) / PostgreSQL (server prod)."""
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
 import re
+import sqlite3
 import sys
 import time
-import logging
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -21,6 +23,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 import db as database
 from db import Connection, IntegrityError, OperationalError, SQLITE_PATH, USE_POSTGRES
+from db_backup import create_sqlite_backup
 from export_document import render_pdf_bytes
 import pairing
 import sync_api
@@ -850,17 +853,52 @@ async def security_headers(request: Request, call_next):
     return response
 
 
+_backup_task: asyncio.Task[None] | None = None
+_backup_interval_seconds = 24 * 60 * 60
+
+
+async def _scheduled_sqlite_backups() -> None:
+    while True:
+        await asyncio.sleep(_backup_interval_seconds)
+        try:
+            path = await asyncio.to_thread(create_sqlite_backup, SQLITE_PATH)
+        except (OSError, RuntimeError, sqlite3.Error):
+            logger.exception("Automatic SQLite backup failed")
+        else:
+            logger.info("Automatic SQLite backup created: %s", path)
+
+
 @app.on_event("startup")
-def _startup() -> None:
+async def _startup() -> None:
+    global _backup_task
     init_db()
-    log = logging.getLogger("lumina")
-    log.info(
+    logger.info(
         "startup env=%s docs=%s seed_demo=%s db=%s",
         LUMINA_ENV,
         ENABLE_DOCS,
         SEED_DEMO_USER,
         "postgres" if USE_POSTGRES else str(DB_PATH),
     )
+    if database.IS_FROZEN and not USE_POSTGRES:
+        try:
+            path = await asyncio.to_thread(create_sqlite_backup, SQLITE_PATH)
+        except (OSError, RuntimeError, sqlite3.Error):
+            logger.exception("Automatic SQLite backup failed")
+        else:
+            logger.info("Automatic SQLite backup created: %s", path)
+        _backup_task = asyncio.create_task(_scheduled_sqlite_backups())
+
+
+@app.on_event("shutdown")
+async def _shutdown() -> None:
+    global _backup_task
+    if _backup_task is not None:
+        _backup_task.cancel()
+        try:
+            await _backup_task
+        except asyncio.CancelledError:
+            pass
+        _backup_task = None
 
 
 @app.get("/health", response_model=None)

@@ -70,8 +70,13 @@ Demo login (when the server seeds it in development): `demo_user` / `demo_user`.
   edit, every 60 s, and on pull-to-refresh. Failures retry with backoff (max 60 s).
 - Token expired? The chip shows **Sign in again**; local data and unsynced
   changes are kept when the same user signs back in.
-- Signing out, or signing in as another user / to another server, wipes the
-  local DB (you're warned if there are unsynced changes).
+- Signing out first tries to sync. If changes remain pending, sign-out is
+  refused and the app keeps the data on the device. Switching accounts or
+  servers is also refused while edits are pending.
+- App updates keep the local database. If the app is reinstalled, sign in to
+  the same account and server to download the server copy again. The desktop
+  SQLite server keeps seven verified daily backups; back them up to another
+  drive for protection against PC or disk failure.
 - Tablets (≥ 840 dp wide) get a two-pane layout: navigation left, editor right.
 
 ## Build

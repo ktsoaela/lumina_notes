@@ -52,7 +52,7 @@ class _RepoListState<T> extends State<RepoList<T>> {
       if (!mounted) return;
       if (e is ApiException && e.isAuthError) {
         // Token expired or revoked: back to the login screen.
-        await AppScope.of(context).signOut();
+        await AppScope.of(context).signOut(preserveLocal: true);
         return;
       }
       setState(() => _error = e);
@@ -64,11 +64,14 @@ class _RepoListState<T> extends State<RepoList<T>> {
     final items = _items;
     if (_error != null && items == null) {
       return Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(errorMessage(_error!)),
-          const SizedBox(height: 8),
-          OutlinedButton(onPressed: _reload, child: const Text('Retry')),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(errorMessage(_error!)),
+            const SizedBox(height: 8),
+            OutlinedButton(onPressed: _reload, child: const Text('Retry')),
+          ],
+        ),
       );
     }
     if (items == null) return const Center(child: CircularProgressIndicator());
@@ -78,26 +81,25 @@ class _RepoListState<T> extends State<RepoList<T>> {
         await _reload();
       },
       child: items.isEmpty
-          ? ListView(children: const [
-              SizedBox(height: 120),
-              Center(child: Text('Nothing here yet')),
-            ])
-          : ListView.builder(
-              itemCount: items.length,
-              itemBuilder: (_, i) => widget.item(items[i]),
-            ),
+          ? ListView(
+              children: const [
+                SizedBox(height: 120),
+                Center(child: Text('Nothing here yet')),
+              ],
+            )
+          : ListView.builder(itemCount: items.length, itemBuilder: (_, i) => widget.item(items[i])),
     );
   }
 }
 
 /// User-facing copy for an error from the API / repository.
 String errorMessage(Object e) => switch (e) {
-      ApiException(:final message) => message,
-      NetworkException() => 'Cannot reach server',
-      FormatException(:final message) => message,
-      RuleException(:final message) => message,
-      _ => 'Something went wrong',
-    };
+  ApiException(:final message) => message,
+  NetworkException() => 'Cannot reach server',
+  FormatException(:final message) => message,
+  RuleException(:final message) => message,
+  _ => 'Something went wrong',
+};
 
 enum ItemAction { rename, move, delete }
 
@@ -106,28 +108,36 @@ Future<ItemAction?> showItemMenu(BuildContext context, {required String label, S
     showModalBottomSheet<ItemAction>(
       context: context,
       builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(ctx).textTheme.titleMedium),
-          ),
-          ListTile(
-            leading: const Icon(Icons.edit_outlined),
-            title: const Text('Rename'),
-            onTap: () => Navigator.pop(ctx, ItemAction.rename),
-          ),
-          if (moveLabel != null)
-            ListTile(
-              leading: const Icon(Icons.drive_file_move_outline),
-              title: Text(moveLabel),
-              onTap: () => Navigator.pop(ctx, ItemAction.move),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
             ),
-          ListTile(
-            leading: const Icon(Icons.delete_outline),
-            title: const Text('Delete'),
-            onTap: () => Navigator.pop(ctx, ItemAction.delete),
-          ),
-        ]),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Rename'),
+              onTap: () => Navigator.pop(ctx, ItemAction.rename),
+            ),
+            if (moveLabel != null)
+              ListTile(
+                leading: const Icon(Icons.drive_file_move_outline),
+                title: Text(moveLabel),
+                onTap: () => Navigator.pop(ctx, ItemAction.move),
+              ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Delete'),
+              onTap: () => Navigator.pop(ctx, ItemAction.delete),
+            ),
+          ],
+        ),
       ),
     );
 
@@ -209,7 +219,7 @@ class _RepoBuilderState<T> extends State<RepoBuilder<T>> {
     } catch (e) {
       if (!mounted) return;
       if (e is ApiException && e.isAuthError) {
-        await AppScope.of(context).signOut();
+        await AppScope.of(context).signOut(preserveLocal: true);
         return;
       }
       setState(() => _error = e);
@@ -220,11 +230,14 @@ class _RepoBuilderState<T> extends State<RepoBuilder<T>> {
   Widget build(BuildContext context) {
     if (_error != null && !_loaded) {
       return Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(errorMessage(_error!)),
-          const SizedBox(height: 8),
-          OutlinedButton(onPressed: _reload, child: const Text('Retry')),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(errorMessage(_error!)),
+            const SizedBox(height: 8),
+            OutlinedButton(onPressed: _reload, child: const Text('Retry')),
+          ],
+        ),
       );
     }
     if (!_loaded) return const Center(child: CircularProgressIndicator());
@@ -232,12 +245,7 @@ class _RepoBuilderState<T> extends State<RepoBuilder<T>> {
   }
 }
 
-Future<String?> askName(
-  BuildContext context, {
-  required String title,
-  required String action,
-  String initial = '',
-}) =>
+Future<String?> askName(BuildContext context, {required String title, required String action, String initial = ''}) =>
     showDialog<String>(
       context: context,
       builder: (_) => _NameDialog(title: title, action: action, initial: initial),
@@ -271,20 +279,20 @@ class _NameDialogState extends State<_NameDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.title),
-        content: TextField(
-          key: const Key('nameField'),
-          controller: _ctrl,
-          autofocus: true,
-          maxLength: 120,
-          decoration: const InputDecoration(labelText: 'Name'),
-          onSubmitted: (_) => _submit(),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: _submit, child: Text(widget.action)),
-        ],
-      );
+    title: Text(widget.title),
+    content: TextField(
+      key: const Key('nameField'),
+      controller: _ctrl,
+      autofocus: true,
+      maxLength: 120,
+      decoration: const InputDecoration(labelText: 'Name'),
+      onSubmitted: (_) => _submit(),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(onPressed: _submit, child: Text(widget.action)),
+    ],
+  );
 }
 
 Future<bool> confirmDelete(BuildContext context, String label) async {

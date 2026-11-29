@@ -131,7 +131,8 @@ void main() {
     await tester.runAsync(() => local.createBookshelf('Offline'));
     await _settle(tester);
     await _tap(tester, find.byTooltip('Sign out'));
-    expect(find.text('1 unsynced change will be lost'), findsOneWidget);
+    expect(find.textContaining('1 change still needs to sync'), findsOneWidget);
+    expect(find.text('Sync & sign out'), findsOneWidget);
     await _tap(tester, find.text('Cancel'));
     expect(find.byKey(const Key('serverUrl')), findsNothing);
   });

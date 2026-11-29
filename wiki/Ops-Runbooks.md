@@ -10,12 +10,14 @@ Windows); the first launch migrates a legacy database from beside the bundled
 backend executable if one exists. A standalone backend defaults to the
 executable's directory, while `DATABASE_PATH` overrides either default.
 
-**Backup**
-```bash
-cp "$DATABASE_PATH" "./backups/database-$(date +%Y%m%d).sqlite"
-```
+The packaged desktop app creates a SQLite online backup at startup and every
+24 hours in the sibling `backups` directory. It verifies each snapshot and
+keeps the latest seven daily backups. On Windows, these are under
+`%APPDATA%\lumina-notes\backups`.
 
-**Restore**: stop the API, replace the file, start again.
+**Restore**: stop Lumina Notes, copy the chosen snapshot over `database.sqlite`,
+then start the app. Keep an additional copy on another drive or secure cloud
+storage to protect against loss of the PC or its disk.
 
 ### PostgreSQL (server production)
 

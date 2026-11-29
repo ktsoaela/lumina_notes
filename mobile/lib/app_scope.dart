@@ -28,11 +28,12 @@ class AppServices extends ChangeNotifier {
     AppSettings? settings,
     UpdateService? updates,
     this.autoSync = true,
-  })  : settings = settings ?? AppSettings.inMemory(),
-        updates = updates ?? UpdateService(),
-        _apiFactory = apiFactory ?? ((url, token) => ApiClient(baseUrl: url, token: token)),
-        _local = local, // ignore: prefer_initializing_formals
-        _repoFactory = repoFactory { // ignore: prefer_initializing_formals
+  }) : settings = settings ?? AppSettings.inMemory(),
+       updates = updates ?? UpdateService(),
+       _apiFactory = apiFactory ?? ((url, token) => ApiClient(baseUrl: url, token: token)),
+       _local = local, // ignore: prefer_initializing_formals
+       _repoFactory = repoFactory {
+    // ignore: prefer_initializing_formals
     if (session.isSignedIn) _connect();
   }
 
@@ -115,20 +116,31 @@ class AppServices extends ChangeNotifier {
     await signIn(link.serverUrl, auth);
   }
 
-  /// Signs out and wipes the local DB (including unsynced changes).
-  Future<void> signOut() async {
+  /// Syncs before signing out; refuses if any local edits remain pending.
+  ///
+  /// [preserveLocal] is used when credentials expire so the same user can
+  /// reauthenticate and resume syncing without losing their offline work.
+  Future<bool> signOut({bool preserveLocal = false}) async {
+    if (_repoFactory == null && _local != null && !preserveLocal) {
+      if (await _local!.pendingCount() > 0) {
+        await _sync?.syncNow();
+        if (await _local!.pendingCount() > 0) return false;
+      }
+    }
     _stopSync();
-    if (_repoFactory == null && _local != null) await _local!.wipe();
+    if (_repoFactory == null && _local != null && !preserveLocal) {
+      await _local!.wipe();
+    }
     await session.clearSession();
     _api = null;
     _repo = null;
     notifyListeners();
+    return true;
   }
 }
 
 class AppScope extends InheritedNotifier<AppServices> {
-  const AppScope({super.key, required AppServices services, required super.child})
-      : super(notifier: services);
+  const AppScope({super.key, required AppServices services, required super.child}) : super(notifier: services);
 
   static AppServices of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();

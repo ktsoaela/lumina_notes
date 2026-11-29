@@ -53,28 +53,31 @@ class LocalRepository implements NotesRepository {
 
   @override
   Future<List<Notebook>> notebooks(String bookshelfId) async {
-    final rows = await (db.select(db.notebooks)
-          ..where((t) => t.bookshelfId.equals(bookshelfId) & t.archived.equals(false))
-          ..orderBy([(t) => OrderingTerm(expression: t.name)]))
-        .get();
+    final rows =
+        await (db.select(db.notebooks)
+              ..where((t) => t.bookshelfId.equals(bookshelfId) & t.archived.equals(false))
+              ..orderBy([(t) => OrderingTerm(expression: t.name)]))
+            .get();
     return rows.map(_notebook).toList();
   }
 
   @override
   Future<List<Section>> sections(String notebookId) async {
-    final rows = await (db.select(db.sections)
-          ..where((t) => t.notebookId.equals(notebookId))
-          ..orderBy([(t) => OrderingTerm(expression: t.name)]))
-        .get();
+    final rows =
+        await (db.select(db.sections)
+              ..where((t) => t.notebookId.equals(notebookId))
+              ..orderBy([(t) => OrderingTerm(expression: t.name)]))
+            .get();
     return rows.map(_section).toList();
   }
 
   @override
   Future<List<NotePage>> pages(String sectionId) async {
-    final rows = await (db.select(db.pages)
-          ..where((t) => t.sectionId.equals(sectionId))
-          ..orderBy([(t) => OrderingTerm(expression: t.title)]))
-        .get();
+    final rows =
+        await (db.select(db.pages)
+              ..where((t) => t.sectionId.equals(sectionId))
+              ..orderBy([(t) => OrderingTerm(expression: t.title)]))
+            .get();
     return rows.map(_page).toList();
   }
 
@@ -99,8 +102,7 @@ class LocalRepository implements NotesRepository {
 
   @override
   Future<Notebook> createNotebook(String bookshelfId, String name) async {
-    final n = Notebook(
-        id: newId(EntityKind.notebook), name: name, bookshelfId: bookshelfId, updatedAt: _now());
+    final n = Notebook(id: newId(EntityKind.notebook), name: name, bookshelfId: bookshelfId, updatedAt: _now());
     await db.transaction(() async {
       await db.into(db.notebooks).insert(_notebookRow(n));
       await enqueue(EntityKind.notebook, n.id, 'upsert', _payload(n), n.updatedAt!);
@@ -111,8 +113,7 @@ class LocalRepository implements NotesRepository {
 
   @override
   Future<Section> createSection(String notebookId, String name) async {
-    final s = Section(
-        id: newId(EntityKind.section), notebookId: notebookId, name: name, updatedAt: _now());
+    final s = Section(id: newId(EntityKind.section), notebookId: notebookId, name: name, updatedAt: _now());
     await db.transaction(() async {
       await db.into(db.sections).insert(_sectionRow(s));
       await enqueue(EntityKind.section, s.id, 'upsert', _payload(s), s.updatedAt!);
@@ -123,8 +124,7 @@ class LocalRepository implements NotesRepository {
 
   @override
   Future<NotePage> createPage(String sectionId, String title) async {
-    final p = NotePage(
-        id: newId(EntityKind.page), sectionId: sectionId, title: title, content: '', updatedAt: _now());
+    final p = NotePage(id: newId(EntityKind.page), sectionId: sectionId, title: title, content: '', updatedAt: _now());
     await db.transaction(() async {
       await db.into(db.pages).insert(_pageRow(p));
       await enqueue(EntityKind.page, p.id, 'upsert', _payload(p), p.updatedAt!);
@@ -250,11 +250,17 @@ class LocalRepository implements NotesRepository {
 
   /// Records a pending op. One row per entity: a newer mutation replaces the
   /// op/payload in place and keeps [OutboxEntry.seq], so parents stay ahead of children.
-  Future<void> enqueue(EntityKind kind, String id, String op, Map<String, dynamic> payload, DateTime at,
-      {DateTime? base}) async {
-    final existing = await (db.select(db.outbox)
-          ..where((t) => t.entity.equals(kind.wire) & t.entityId.equals(id)))
-        .getSingleOrNull();
+  Future<void> enqueue(
+    EntityKind kind,
+    String id,
+    String op,
+    Map<String, dynamic> payload,
+    DateTime at, {
+    DateTime? base,
+  }) async {
+    final existing = await (db.select(
+      db.outbox,
+    )..where((t) => t.entity.equals(kind.wire) & t.entityId.equals(id))).getSingleOrNull();
     final companion = OutboxCompanion(
       entity: Value(kind.wire),
       entityId: Value(id),
@@ -286,37 +292,43 @@ class LocalRepository implements NotesRepository {
   Future<void> removeOp(int seq) => (db.delete(db.outbox)..where((t) => t.seq.equals(seq))).go();
 
   /// Removes [seq] only if it was not re-queued (edited again) since [snapshot] was read.
-  Future<void> removeOpIfUnchanged(OutboxEntry snapshot) => (db.delete(db.outbox)
-        ..where((t) =>
-            t.seq.equals(snapshot.seq) &
-            t.clientUpdatedAt.equals(snapshot.clientUpdatedAt) &
-            t.op.equals(snapshot.op)))
-      .go();
+  Future<void> removeOpIfUnchanged(OutboxEntry snapshot) =>
+      (db.delete(db.outbox)..where(
+            (t) =>
+                t.seq.equals(snapshot.seq) &
+                t.clientUpdatedAt.equals(snapshot.clientUpdatedAt) &
+                t.op.equals(snapshot.op),
+          ))
+          .go();
 
   Future<void> bumpAttempts(int seq) => db.customUpdate(
-        'UPDATE outbox SET attempts = attempts + 1 WHERE seq = ?',
-        variables: [Variable.withInt(seq)],
-        updates: {db.outbox},
-      );
+    'UPDATE outbox SET attempts = attempts + 1 WHERE seq = ?',
+    variables: [Variable.withInt(seq)],
+    updates: {db.outbox},
+  );
 
   /// The server version last seen for a local row (null if never synced or gone).
   Future<DateTime?> serverVersion(EntityKind kind, String id) async => switch (kind) {
-        EntityKind.bookshelf =>
-          (await (db.select(db.bookshelves)..where((t) => t.id.equals(id))).getSingleOrNull())?.serverUpdatedAt,
-        EntityKind.notebook =>
-          (await (db.select(db.notebooks)..where((t) => t.id.equals(id))).getSingleOrNull())?.serverUpdatedAt,
-        EntityKind.section =>
-          (await (db.select(db.sections)..where((t) => t.id.equals(id))).getSingleOrNull())?.serverUpdatedAt,
-        EntityKind.page =>
-          (await (db.select(db.pages)..where((t) => t.id.equals(id))).getSingleOrNull())?.serverUpdatedAt,
-      };
+    EntityKind.bookshelf => (await (db.select(
+      db.bookshelves,
+    )..where((t) => t.id.equals(id))).getSingleOrNull())?.serverUpdatedAt,
+    EntityKind.notebook => (await (db.select(
+      db.notebooks,
+    )..where((t) => t.id.equals(id))).getSingleOrNull())?.serverUpdatedAt,
+    EntityKind.section => (await (db.select(
+      db.sections,
+    )..where((t) => t.id.equals(id))).getSingleOrNull())?.serverUpdatedAt,
+    EntityKind.page => (await (db.select(db.pages)..where((t) => t.id.equals(id))).getSingleOrNull())?.serverUpdatedAt,
+  };
 
   /// Records the server version after an applied push.
   Future<void> markPushed(EntityKind kind, String id, DateTime serverAt) async {
     final v = Value<DateTime?>(serverAt.toUtc());
     switch (kind) {
       case EntityKind.bookshelf:
-        await (db.update(db.bookshelves)..where((t) => t.id.equals(id))).write(BookshelvesCompanion(serverUpdatedAt: v));
+        await (db.update(
+          db.bookshelves,
+        )..where((t) => t.id.equals(id))).write(BookshelvesCompanion(serverUpdatedAt: v));
       case EntityKind.notebook:
         await (db.update(db.notebooks)..where((t) => t.id.equals(id))).write(NotebooksCompanion(serverUpdatedAt: v));
       case EntityKind.section:
@@ -327,8 +339,9 @@ class LocalRepository implements NotesRepository {
   }
 
   Future<bool> hasPending(EntityKind kind, String id) async =>
-      await (db.select(db.outbox)..where((t) => t.entity.equals(kind.wire) & t.entityId.equals(id)))
-          .getSingleOrNull() !=
+      await (db.select(
+        db.outbox,
+      )..where((t) => t.entity.equals(kind.wire) & t.entityId.equals(id))).getSingleOrNull() !=
       null;
 
   /// Applies server state. Entities with a pending local op are skipped: the
@@ -397,39 +410,41 @@ class LocalRepository implements NotesRepository {
   // ---------------------------------------------------------------- mapping
 
   static Map<String, dynamic> _payload(Object e) => switch (e) {
-        Bookshelf b => {'name': b.name},
-        Notebook n => {'bookshelfId': n.bookshelfId, 'name': n.name, 'archived': n.archived},
-        Section s => {'notebookId': s.notebookId, 'name': s.name},
-        NotePage p => {'sectionId': p.sectionId, 'title': p.title, 'content': p.content},
-        _ => throw ArgumentError(e),
-      };
+    Bookshelf b => {'name': b.name},
+    Notebook n => {'bookshelfId': n.bookshelfId, 'name': n.name, 'archived': n.archived},
+    Section s => {'notebookId': s.notebookId, 'name': s.name},
+    NotePage p => {'sectionId': p.sectionId, 'title': p.title, 'content': p.content},
+    _ => throw ArgumentError(e),
+  };
 
   static Bookshelf _shelf(BookshelfRow r) => Bookshelf(id: r.id, name: r.name, updatedAt: r.updatedAt);
-  static Notebook _notebook(NotebookRow r) => Notebook(
-      id: r.id, name: r.name, bookshelfId: r.bookshelfId, archived: r.archived, updatedAt: r.updatedAt);
+  static Notebook _notebook(NotebookRow r) =>
+      Notebook(id: r.id, name: r.name, bookshelfId: r.bookshelfId, archived: r.archived, updatedAt: r.updatedAt);
   static Section _section(SectionRow r) =>
       Section(id: r.id, notebookId: r.notebookId, name: r.name, updatedAt: r.updatedAt);
-  static NotePage _page(PageRow r) => NotePage(
-      id: r.id, sectionId: r.sectionId, title: r.title, content: r.content, updatedAt: r.updatedAt);
+  static NotePage _page(PageRow r) =>
+      NotePage(id: r.id, sectionId: r.sectionId, title: r.title, content: r.content, updatedAt: r.updatedAt);
 
   static BookshelfRow _shelfRow(Bookshelf b, {DateTime? server}) =>
       BookshelfRow(id: b.id, name: b.name, updatedAt: b.updatedAt, serverUpdatedAt: server);
   static NotebookRow _notebookRow(Notebook n, {DateTime? server}) => NotebookRow(
-      id: n.id,
-      bookshelfId: n.bookshelfId,
-      name: n.name,
-      archived: n.archived,
-      updatedAt: n.updatedAt,
-      serverUpdatedAt: server);
-  static SectionRow _sectionRow(Section s, {DateTime? server}) => SectionRow(
-      id: s.id, notebookId: s.notebookId, name: s.name, updatedAt: s.updatedAt, serverUpdatedAt: server);
+    id: n.id,
+    bookshelfId: n.bookshelfId,
+    name: n.name,
+    archived: n.archived,
+    updatedAt: n.updatedAt,
+    serverUpdatedAt: server,
+  );
+  static SectionRow _sectionRow(Section s, {DateTime? server}) =>
+      SectionRow(id: s.id, notebookId: s.notebookId, name: s.name, updatedAt: s.updatedAt, serverUpdatedAt: server);
   static PageRow _pageRow(NotePage p, {DateTime? server}) => PageRow(
-      id: p.id,
-      sectionId: p.sectionId,
-      title: p.title,
-      content: p.content,
-      updatedAt: p.updatedAt,
-      serverUpdatedAt: server);
+    id: p.id,
+    sectionId: p.sectionId,
+    title: p.title,
+    content: p.content,
+    updatedAt: p.updatedAt,
+    serverUpdatedAt: server,
+  );
 }
 
 /// The local DB belongs to one (server, user). Signing in as someone else, or
@@ -437,6 +452,9 @@ class LocalRepository implements NotesRepository {
 Future<void> ensureOwner(LocalRepository repo, String serverUrl, int userId) async {
   final owner = '$serverUrl|$userId';
   if (await repo.meta('owner') == owner) return;
+  if (await repo.pendingCount() > 0) {
+    throw const RuleException('Sync pending changes before switching accounts or servers.');
+  }
   await repo.wipe();
   await repo.setMeta('owner', owner);
 }

@@ -152,6 +152,7 @@ void main() {
     _services.settings.update(font: ReaderFont.mono, fontSize: 20);
     await _openBook(tester);
     await _tap(tester, find.text('Getting started'));
+    await _tap(tester, find.text('Edit'));
     final field = tester.widget<TextField>(find.byKey(const Key('pageContent')));
     expect(field.style?.fontFamily, 'monospace');
     expect(field.style?.fontSize, 20);

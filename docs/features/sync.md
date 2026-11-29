@@ -48,6 +48,16 @@ Unlike the PWA, it keeps a **local database** on the device:
   **Synced / Syncing / Offline / Sync error / Sign in again**.
 - Electron keeps using the server online. Use the **same server URL and
   account** on both, and changes flow both ways.
+- Signing out first attempts a sync; if edits remain pending, the app keeps the
+  user signed in and leaves those edits on the device. Expired credentials
+  preserve the local database for same-account reauthentication. Reinstalling
+  the mobile app clears its on-device copy, but signing in to the same server
+  and account downloads the server copy again.
+- Signing out first attempts a sync; if edits remain pending, the app keeps the
+  user signed in and leaves those edits on the device. Expired credentials
+  preserve the local database for same-account reauthentication. Reinstalling
+  the mobile app clears its on-device copy, but signing in to the same server
+  and account downloads the server copy again.
 
 ### Conflicts (v1: last-write-wins)
 
