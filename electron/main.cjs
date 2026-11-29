@@ -76,26 +76,40 @@ function isDev() {
 function waitForServer(url, maxMs = 120000) {
   const start = Date.now();
   return new Promise((resolve, reject) => {
+    let finished = false;
     function failOrRetry() {
+      if (finished) return;
       if (Date.now() - start > maxMs) {
+        finished = true;
         reject(new Error(`Timeout waiting for ${url}`));
       } else {
         setTimeout(tryOnce, 300);
       }
     }
     function tryOnce() {
+      if (finished) return;
+      let attemptDone = false;
+      const onFail = () => {
+        if (attemptDone || finished) return;
+        attemptDone = true;
+        failOrRetry();
+      };
       const req = http.get(url, (res) => {
         res.resume();
+        if (attemptDone || finished) return;
+        attemptDone = true;
+        finished = true;
         resolve();
       });
       // Hung sockets never emit "error" — without this, startup can stall forever.
-      req.setTimeout(2000, () => {
+      // Guarded by attemptDone so req.destroy() emitting "error" never double-retries.
+      req.setTimeout(15000, () => {
         req.destroy();
-        failOrRetry();
+        onFail();
       });
       req.on("error", () => {
         req.destroy();
-        failOrRetry();
+        onFail();
       });
     }
     tryOnce();
@@ -458,6 +472,7 @@ async function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
+    backgroundColor: "#f4f1ea",
     icon: windowIcon(),
     webPreferences: webPrefs(),
   });

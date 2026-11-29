@@ -86,7 +86,7 @@ export default defineConfig(({mode}) => {
       }),
     ],
     optimizeDeps: {
-      include: ['html2pdf.js', 'html2canvas', 'jspdf'],
+      entries: ['index.html'],
     },
     resolve: {
       alias: {
@@ -97,6 +97,21 @@ export default defineConfig(({mode}) => {
       host: '127.0.0.1',
       port: 5173,
       strictPort: true,
+      watch: {
+        ignored: [
+          '**/release/**',
+          '**/mobile/**',
+          '**/android/**',
+          '**/dist/**',
+          '**/docs/**',
+          '**/tests/**',
+          '**/e2e/**',
+          '**/test-results/**',
+          '**/.venv/**',
+          '**/venv/**',
+          '**/*.sqlite*',
+        ],
+      },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

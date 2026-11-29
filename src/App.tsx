@@ -13,9 +13,8 @@ import {
   User,
   Bookshelf,
 } from './types';
-import Sidebar from './components/Sidebar';
 import { SearchPanel, useSearchHotkey } from './components/SearchPanel';
-import NotePanel, { type EditorViewMode } from './components/NotePanel';
+import type { EditorViewMode } from './components/NotePanel';
 import Auth from './components/Auth';
 import {
   Columns, 
@@ -46,7 +45,6 @@ import {
   writeActiveBookshelfId,
   writeSession,
 } from './lib/authCache';
-import { exportMarkdownToPdf } from './lib/exportPdf';
 import { openPrintWindow } from './lib/printDocument';
 import { buildExportFilename, buildExportTitle } from './lib/filename';
 import {
@@ -83,7 +81,6 @@ import { useAppDialogs } from './context/AppDialogsContext';
 import { useToast } from './context/ToastContext';
 import { useIsCompactLayout } from './hooks/useMediaQuery';
 import InstallPrompt from './components/InstallPrompt';
-import { MoveDialog } from './components/MoveDialog';
 import {
   locatePage,
   movePageLocal,
@@ -94,6 +91,11 @@ import {
 const LandingPage = React.lazy(() => import('./components/LandingPage'));
 const ProfilePage = React.lazy(() => import('./components/ProfilePage'));
 const BookshelfPage = React.lazy(() => import('./components/BookshelfPage'));
+const Sidebar = React.lazy(() => import('./components/Sidebar'));
+const NotePanel = React.lazy(() => import('./components/NotePanel'));
+const MoveDialog = React.lazy(() =>
+  import('./components/MoveDialog').then((m) => ({ default: m.MoveDialog }))
+);
 
 function findPageInState(state: AppState, pageId: string): Page | undefined {
   for (const nb of state.notebooks) {
@@ -458,6 +460,7 @@ export default function App() {
         chapter: activeSection?.title,
         page: activePage.title,
       };
+      const { exportMarkdownToPdf } = await import('./lib/exportPdf');
       await exportMarkdownToPdf(
         buildExportTitle(parts),
         activePage.content,
@@ -480,6 +483,7 @@ export default function App() {
         chapter: secondarySection?.title,
         page: secondaryPage.title,
       };
+      const { exportMarkdownToPdf } = await import('./lib/exportPdf');
       await exportMarkdownToPdf(
         buildExportTitle(parts),
         secondaryPage.content,
@@ -1423,7 +1427,15 @@ export default function App() {
               Open Library
             </button>
           </div>
-        ) : isCompact ? (
+        ) : (
+          <React.Suspense
+            fallback={
+              <div className="flex h-full items-center justify-center">
+                <Loader2 className="w-8 h-8 text-brand-600 animate-spin" />
+              </div>
+            }
+          >
+            {isCompact ? (
           <div className="relative h-full">
             {isSidebarVisible ? (
               <div className="notes-mobile-drawer" role="dialog" aria-label="Notebooks">
@@ -1678,6 +1690,8 @@ export default function App() {
               )}
             </Panel>
           </PanelGroup>
+            )}
+          </React.Suspense>
         )}
       </main>
 
@@ -1705,16 +1719,18 @@ export default function App() {
 
       <InstallPrompt />
       {moveRequest ? (
-        <MoveDialog
-          item={moveRequest.item}
-          itemLabel={moveRequest.label}
-          onClose={() => setMoveRequest(null)}
-          onMove={(destId, destLabel) =>
-            moveRequest.item.kind === 'page'
-              ? handleMovePage(moveRequest.item.id, destId, destLabel)
-              : handleMoveSection(moveRequest.item.id, destId, destLabel)
-          }
-        />
+        <React.Suspense fallback={null}>
+          <MoveDialog
+            item={moveRequest.item}
+            itemLabel={moveRequest.label}
+            onClose={() => setMoveRequest(null)}
+            onMove={(destId, destLabel) =>
+              moveRequest.item.kind === 'page'
+                ? handleMovePage(moveRequest.item.id, destId, destLabel)
+                : handleMoveSection(moveRequest.item.id, destId, destLabel)
+            }
+          />
+        </React.Suspense>
       ) : null}
     </div>
   );

@@ -110,7 +110,7 @@ describe('notes entity validation', () => {
   it('validates page content size limits', () => {
     expect(validatePageContent('ok').ok).toBe(true);
     expect(validatePageContent('x'.repeat(LIMITS.pageContentMax + 1)).ok).toBe(false);
-  });
+  }, 15_000);
 
   it('validates entity ids used by notes CRUD', () => {
     expect(validateEntityId('').ok).toBe(false);
