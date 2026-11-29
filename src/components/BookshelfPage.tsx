@@ -17,7 +17,13 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import type { Bookshelf, Notebook, Page, Section } from '../types';
-import { notebookToMarkdown, downloadText, parseImportedMarkdown } from '../lib/markdownIO';
+import { notebookToMarkdown, downloadText, parseImportedMarkdown, formatBytes } from '../lib/markdownIO';
+import {
+  DEFAULT_LARGE_FILE_THRESHOLDS,
+  estimateUtf8Bytes,
+  splitMarkdownByHeadings,
+} from '../lib/largeFile';
+import { LIMITS } from '../lib/validation';
 import { sanitizeFilename } from '../lib/filename';
 import { cn } from '../lib/utils';
 import { useAppDialogs } from '../context/AppDialogsContext';
@@ -523,15 +529,46 @@ export default function BookshelfPage({
     setBusy('import');
     try {
       const text = await f.text();
-      const { title, content } = parseImportedMarkdown(text);
+      const bytes = estimateUtf8Bytes(text);
       const base =
         f.name.replace(/\.md$/i, '').replace(/[^\w\s-]+/g, '').trim() || 'Imported';
+      const mustSplit = text.length > LIMITS.pageContentMax;
+      const shouldOfferSplit = !mustSplit && bytes >= DEFAULT_LARGE_FILE_THRESHOLDS.confirmImportBytes;
+
+      let pagesToCreate: { title: string; content: string }[];
+      if (mustSplit) {
+        pagesToCreate = splitMarkdownByHeadings(text, {
+          maxPageChars: LIMITS.pageContentMax,
+          fallbackTitle: base,
+        });
+        toast.info(
+          `Large file (${formatBytes(bytes)}) split into ${pagesToCreate.length} pages by headings.`
+        );
+      } else if (shouldOfferSplit) {
+        const split = await confirm({
+          title: 'Large Markdown file',
+          message: `"${f.name}" is ${formatBytes(bytes)}. Split it into multiple pages by headings for faster editing, or import as a single large page?`,
+          confirmLabel: 'Split by headings',
+          cancelLabel: 'Single page',
+        });
+        pagesToCreate = split
+          ? splitMarkdownByHeadings(text, {
+              maxPageChars: LIMITS.pageContentMax,
+              fallbackTitle: base,
+            })
+          : [parseImportedMarkdown(text)];
+      } else {
+        pagesToCreate = [parseImportedMarkdown(text)];
+      }
+
       const nbId = `nb-${Date.now()}`;
       const secId = `sec-${Date.now()}`;
-      const pageId = `page-${Date.now()}`;
       await api.notebooks.create(nbId, base.slice(0, 80), openUnitId);
       await api.sections.create(secId, nbId, 'Chapter 1');
-      await api.pages.create(pageId, secId, title, content);
+      for (let i = 0; i < pagesToCreate.length; i += 1) {
+        const pageId = `page-${Date.now()}-${i}`;
+        await api.pages.create(pageId, secId, pagesToCreate[i].title, pagesToCreate[i].content);
+      }
       await loadNotebooks();
       onLibraryChanged();
       onOpenNotebook(nbId, openUnitId);

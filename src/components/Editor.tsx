@@ -1,5 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '../lib/utils';
+import {
+  analyzeNoteSize,
+  countWordsFast,
+  getLargeFilePrefs,
+  LARGE_FILE_PREFS_EVENT,
+  setLargeFilePrefs,
+} from '../lib/largeFile';
+import { formatBytes } from '../lib/markdownIO';
 
 interface EditorProps {
   value: string;
@@ -33,10 +41,33 @@ const assistActions: { id: string; label: string; apply: (s: string) => string }
 ];
 
 const Editor: React.FC<EditorProps> = ({ value, onChange, className, onBreathChange }) => {
-  const words = value.split(/\s+/).filter(Boolean).length;
   const taRef = useRef<HTMLTextAreaElement>(null);
   const stamps = useRef<number[]>([]);
   const [assist, setAssist] = useState<AssistPos | null>(null);
+  const [largeFileOpts, setLargeFileOpts] = useState<boolean>(
+    () => getLargeFilePrefs().largeFileOptimizations
+  );
+
+  useEffect(() => {
+    const sync = () => setLargeFileOpts(getLargeFilePrefs().largeFileOptimizations);
+    window.addEventListener(LARGE_FILE_PREFS_EVENT, sync);
+    return () => window.removeEventListener(LARGE_FILE_PREFS_EVENT, sync);
+  }, []);
+
+  const analysis = useMemo(
+    () => analyzeNoteSize(value, { largeFileOptimizations: largeFileOpts }),
+    [value, largeFileOpts]
+  );
+
+  const [words, setWords] = useState(() => countWordsFast(value));
+  useEffect(() => {
+    if (!analysis.optimizationsActive) {
+      setWords(countWordsFast(value));
+      return;
+    }
+    const timer = window.setTimeout(() => setWords(countWordsFast(value)), 400);
+    return () => window.clearTimeout(timer);
+  }, [value, analysis.optimizationsActive]);
 
   useEffect(() => {
     if (!onBreathChange) return;
@@ -65,8 +96,34 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, className, onBreathCha
     });
   };
 
+  const toggleLargeFileOpts = () => {
+    const next = !largeFileOpts;
+    setLargeFileOpts(next);
+    setLargeFilePrefs({ largeFileOptimizations: next });
+  };
+
   return (
     <div className={cn('relative flex h-full flex-col bg-transparent', className)}>
+      {analysis.tier !== 'normal' && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)]/60 bg-[var(--sage)]/25 px-4 py-1.5 text-xs text-[var(--app-muted)]"
+          role="status"
+        >
+          <span>
+            {analysis.optimizationsActive
+              ? `Large note optimizations active (${formatBytes(analysis.bytes)}, ${analysis.lines.toLocaleString()} lines)`
+              : `Large note (${formatBytes(analysis.bytes)}, ${analysis.lines.toLocaleString()} lines) — optimizations disabled`}
+          </span>
+          <button
+            type="button"
+            onClick={toggleLargeFileOpts}
+            className="underline decoration-[var(--app-border)] underline-offset-2 hover:text-[var(--app-fg)]"
+          >
+            {analysis.optimizationsActive ? 'Enable full features' : 'Re-enable optimizations'}
+          </button>
+        </div>
+      )}
+
       <textarea
         ref={taRef}
         className={cn(
@@ -82,6 +139,10 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, className, onBreathCha
           onChange(e.target.value);
         }}
         onSelect={() => {
+          if (analysis.optimizationsActive) {
+            setAssist(null);
+            return;
+          }
           const el = taRef.current;
           if (!el) return;
           const start = el.selectionStart;
@@ -95,7 +156,6 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, className, onBreathCha
             setAssist(null);
             return;
           }
-          // approximate caret → assist near mid field
           const rect = el.getBoundingClientRect();
           setAssist({
             x: Math.min(rect.width - 200, Math.max(16, rect.width * 0.35)),
@@ -104,11 +164,10 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, className, onBreathCha
           });
         }}
         onBlur={() => {
-          // delay so assist click registers
           window.setTimeout(() => setAssist(null), 180);
         }}
         placeholder="Begin typing / speak thought…"
-        spellCheck
+        spellCheck={!analysis.disableSpellCheck}
         aria-label="Page content"
       />
 
@@ -133,8 +192,9 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, className, onBreathCha
       <div className="flex items-center justify-between border-t border-[var(--app-border)]/50 px-5 py-2 text-[10px] font-medium uppercase tracking-[0.18em] text-[var(--app-muted)]">
         <span>Quiet spine</span>
         <div className="flex gap-4 normal-case tracking-normal">
-          <span>{value.length} chars</span>
-          <span>{words} words</span>
+          <span>{analysis.lines.toLocaleString()} lines</span>
+          <span>{value.length.toLocaleString()} chars</span>
+          <span>{words.toLocaleString()} words</span>
         </div>
       </div>
     </div>

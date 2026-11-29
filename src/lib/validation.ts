@@ -23,7 +23,7 @@ export const LIMITS = {
   usernameMin: 3,
   usernameMax: 32,
   entityTitleMax: 120,
-  pageContentMax: 2_000_000,
+  pageContentMax: 20_000_000,
   entityIdMax: 64,
 } as const;
 

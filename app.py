@@ -678,11 +678,14 @@ class SectionCreate(BaseModel):
         return name
 
 
+PAGE_CONTENT_MAX = max(2_000_000, int(os.environ.get("LUMINA_MAX_PAGE_CHARS", "20000000")))
+
+
 class PageCreate(BaseModel):
     id: str = Field(..., min_length=1, max_length=64)
     sectionId: str = Field(..., min_length=1, max_length=64)
     title: str = Field(..., min_length=1, max_length=120)
-    content: str = Field(..., max_length=2_000_000)
+    content: str = Field(..., max_length=PAGE_CONTENT_MAX)
 
     @field_validator("id", "sectionId")
     @classmethod
@@ -701,7 +704,7 @@ class PageCreate(BaseModel):
 
 class PageUpdate(BaseModel):
     title: str = Field(..., min_length=1, max_length=120)
-    content: str = Field(..., max_length=2_000_000)
+    content: str = Field(..., max_length=PAGE_CONTENT_MAX)
 
     @field_validator("title")
     @classmethod
