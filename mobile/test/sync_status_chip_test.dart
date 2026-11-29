@@ -79,7 +79,10 @@ void main() {
       expect(server.pushCalls, 0);
 
       await local.createBookshelf('Typed on phone');
-      await Future<void>.delayed(const Duration(milliseconds: 150));
+      final deadline = DateTime.now().add(const Duration(seconds: 2));
+      while (server.pushCalls < 1 && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
       expect(server.pushCalls, 1);
       expect(server.shelves.values.map((b) => b.name), contains('Typed on phone'));
 

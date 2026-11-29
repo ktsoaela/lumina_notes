@@ -27,6 +27,8 @@
     "build:installer": "scripts\\build_installer.bat",
     "build:flutter:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_apk.ps1",
     "build:all": "npm run build:win && npm run build:flutter:apk",
+    "build:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_and_verify.ps1",
+    "test:all": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_and_verify.ps1 -SkipWinBuild -SkipApk",
     "release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1",
     "release:gh": "gh workflow run desktop-release.yml",
     "cap:sync": "npm run build:mobile && npx cap sync android",
