@@ -3,6 +3,7 @@ import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import Mermaid from './Mermaid';
 import PlotlyChart from './PlotlyChart';
+import ResponsiveTable from './ResponsiveTable';
 import { cn } from '../lib/utils';
 import {
   analyzeNoteSize,
@@ -60,9 +61,7 @@ const markdownComponents = {
     );
   },
   table: ({ children }: { children?: React.ReactNode }) => (
-    <div className="md-table-wrap">
-      <table>{children}</table>
-    </div>
+    <ResponsiveTable>{children}</ResponsiveTable>
   ),
   a: ({ children, href }: { children?: React.ReactNode; href?: string }) => (
     <a href={href} target="_blank" rel="noreferrer noopener">

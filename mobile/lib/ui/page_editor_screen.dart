@@ -312,8 +312,11 @@ MarkdownStyleSheet readerStyleSheet(BuildContext context, AppSettings settings) 
     blockquoteDecoration: BoxDecoration(border: Border(left: BorderSide(color: scheme.outline, width: 4))),
     horizontalRuleDecoration: BoxDecoration(border: Border(top: BorderSide(color: scheme.outline, width: 2))),
     tableHead: body.copyWith(fontWeight: FontWeight.w600),
+    tableHeadAlign: TextAlign.left,
     tableBody: body,
     tableBorder: TableBorder.all(color: scheme.outline),
-    tableCellsPadding: EdgeInsets.symmetric(horizontal: size * 0.85, vertical: size * 0.4),
+    tableColumnWidth: const IntrinsicColumnWidth(),
+    tableCellsPadding: EdgeInsets.symmetric(horizontal: size * 0.85, vertical: size * 0.45),
+    tableCellsDecoration: BoxDecoration(color: scheme.surface),
   );
 }
