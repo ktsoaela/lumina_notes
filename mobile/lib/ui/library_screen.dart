@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../data/models.dart';
+import '../file_import_channel.dart';
+import '../markdown_import.dart';
 import 'book_screen.dart';
 import 'connect_screen.dart';
 import 'lumina_theme.dart';
+import 'page_editor_screen.dart';
 import 'repo_list.dart';
 import 'settings_screen.dart';
 import 'sync_status_chip.dart';
@@ -51,6 +56,8 @@ class LibraryScreen extends StatefulWidget {
 class _LibraryScreenState extends State<LibraryScreen> {
   String? _shelfId;
   bool _checkedUpdates = false;
+  bool _listeningFiles = false;
+  StreamSubscription<ImportedMarkdownFile>? _incomingFileSub;
 
   @override
   void didChangeDependencies() {
@@ -58,6 +65,104 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (!_checkedUpdates) {
       _checkedUpdates = true;
       _maybeNotifyUpdate();
+    }
+    if (!_listeningFiles) {
+      _listeningFiles = true;
+      _initIncomingMarkdown();
+    }
+  }
+
+  @override
+  void dispose() {
+    _incomingFileSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _initIncomingMarkdown() async {
+    _incomingFileSub = FileImportChannel.incomingFiles().listen((file) {
+      if (!mounted) return;
+      _runImport([file], openPageDirectly: true);
+    });
+    final initial = await FileImportChannel.getInitialFile();
+    if (initial != null && mounted) {
+      await _runImport([initial], openPageDirectly: true);
+    }
+  }
+
+  Future<String> _ensureShelfId() async {
+    final repo = AppScope.of(context).repo;
+    final shelves = await repo.bookshelves();
+    if (shelves.isEmpty) {
+      final created = await repo.createBookshelf('Library');
+      if (mounted) setState(() => _shelfId = created.id);
+      return created.id;
+    }
+    final active = shelves.firstWhere((s) => s.id == _shelfId, orElse: () => shelves.first);
+    return active.id;
+  }
+
+  Future<void> _importMarkdownFiles() async {
+    final picked = await FileImportChannel.pickMarkdownFiles();
+    if (!mounted || picked == null || picked.isEmpty) return;
+    await _runImport(picked, openPageDirectly: picked.length == 1);
+  }
+
+  Future<void> _importMarkdownFolder() async {
+    final picked = await FileImportChannel.pickMarkdownFolder();
+    if (!mounted || picked == null) return;
+    if (picked.files.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No .md files found in "${picked.rootName}".')),
+      );
+      return;
+    }
+    await _runImport(picked.files, openPageDirectly: false);
+  }
+
+  Future<void> _runImport(List<ImportedMarkdownFile> files, {required bool openPageDirectly}) async {
+    final repo = AppScope.of(context).repo;
+    final shelfId = await _ensureShelfId();
+    if (!mounted) return;
+    MarkdownImportSummary? summary;
+    final ok = await guard(context, () async {
+      summary = await importMarkdownFiles(
+        repo: repo,
+        bookshelfId: shelfId,
+        files: files,
+        filterByExtension: false,
+      );
+    });
+    if (!mounted || !ok || summary == null) return;
+    final result = summary!;
+    if (result.pagesImported == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No Markdown files were imported.')),
+      );
+      return;
+    }
+
+    final bookName = result.firstNotebook?.name ?? 'Imported';
+    final label = result.pagesImported == 1
+        ? 'Imported 1 page into "$bookName"'
+        : 'Imported ${result.pagesImported} pages into "$bookName"';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(label)));
+
+    if (openPageDirectly && result.firstPageId != null) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(builder: (_) => PageEditorScreen(pageId: result.firstPageId!)),
+      );
+    } else if (result.firstNotebook != null) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => BookScreen(
+            notebook: result.firstNotebook!,
+            initialSectionId: result.firstSectionId,
+            initialPageId: result.firstPageId,
+          ),
+        ),
+      );
     }
   }
 
@@ -112,6 +217,37 @@ class _LibraryScreenState extends State<LibraryScreen> {
               onSignInAgain: () =>
                   Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ConnectScreen(reauth: true))),
             ),
+          PopupMenuButton<String>(
+            tooltip: 'Import Markdown',
+            icon: const Icon(Icons.drive_folder_upload_outlined),
+            onSelected: (choice) {
+              if (choice == 'file') {
+                _importMarkdownFiles();
+              } else if (choice == 'folder') {
+                _importMarkdownFolder();
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'file',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.description_outlined),
+                  title: Text('Import .md file(s)'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'folder',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.folder_open_outlined),
+                  title: Text('Import folder (Book & Chapters)'),
+                ),
+              ),
+            ],
+          ),
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.tune),
