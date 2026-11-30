@@ -48,6 +48,17 @@ declare global {
         size?: number;
       }) => Promise<{ ok: boolean; path?: string; error?: string }>;
       showUpdateFile?: (filePath: string) => Promise<{ ok: boolean }>;
+      pickMarkdownFolder?: () => Promise<{
+        canceled: boolean;
+        rootFolderName: string;
+        files: { relativePath: string; name: string; content: string }[];
+      }>;
+      consumePendingMdFiles?: () => Promise<
+        { relativePath: string; name: string; content: string }[]
+      >;
+      onOpenMdFiles?: (
+        cb: (files: { relativePath: string; name: string; content: string }[]) => void
+      ) => () => void;
       installUpdate?: (
         filePath: string
       ) => Promise<{ ok: boolean; quitting?: boolean; error?: string }>;

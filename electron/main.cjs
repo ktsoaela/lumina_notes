@@ -66,6 +66,129 @@ let mainWindow = null;
 let stickyWindow = null;
 let backendProc = null;
 let stickyClamping = false;
+let pendingOpenMdFiles = [];
+
+const MD_EXT_RE = /\.(md|markdown)$/i;
+const MAX_FOLDER_IMPORT_FILES = 500;
+const MAX_SINGLE_MD_BYTES = 20 * 1024 * 1024;
+
+function readMarkdownFilePayload(filePath, relativePath) {
+  try {
+    const resolved = path.resolve(filePath);
+    if (!MD_EXT_RE.test(resolved)) return null;
+    const stat = fs.statSync(resolved);
+    if (!stat.isFile() || stat.size > MAX_SINGLE_MD_BYTES) return null;
+    const content = fs.readFileSync(resolved, "utf8");
+    const name = path.basename(resolved);
+    return {
+      relativePath: relativePath || name,
+      name,
+      content,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function extractMarkdownPathsFromArgv(argv) {
+  if (!Array.isArray(argv)) return [];
+  const results = [];
+  // Skip electron binary (and script path in dev)
+  const startIdx = app.isPackaged ? 1 : 2;
+  for (let i = startIdx; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (!arg || arg.startsWith("-")) continue;
+    if (!MD_EXT_RE.test(arg)) continue;
+    try {
+      const resolved = path.resolve(arg);
+      if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+        results.push(resolved);
+      }
+    } catch {
+      /* ignore unreadable path */
+    }
+  }
+  return results;
+}
+
+function queueOrSendMdFiles(filePaths) {
+  const payloads = filePaths
+    .map((p) => readMarkdownFilePayload(p))
+    .filter(Boolean);
+  if (payloads.length === 0) return;
+
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+    mainWindow.webContents.send("lumina:open-md-files", payloads);
+  } else {
+    pendingOpenMdFiles.push(...payloads);
+  }
+}
+
+function walkMarkdownFolder(rootDir) {
+  const collected = [];
+  function walk(currentDir, relPrefix) {
+    if (collected.length >= MAX_FOLDER_IMPORT_FILES) return;
+    let entries;
+    try {
+      entries = fs.readdirSync(currentDir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      if (collected.length >= MAX_FOLDER_IMPORT_FILES) break;
+      if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+      const full = path.join(currentDir, entry.name);
+      const rel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        walk(full, rel);
+      } else if (entry.isFile() && MD_EXT_RE.test(entry.name)) {
+        const payload = readMarkdownFilePayload(full, rel);
+        if (payload) collected.push(payload);
+      }
+    }
+  }
+  walk(rootDir, "");
+  return collected;
+}
+
+// Capture any .md files passed on initial launch (Windows/Linux "Open with" or double-click).
+const initialMdPaths = extractMarkdownPathsFromArgv(process.argv);
+if (initialMdPaths.length > 0) {
+  for (const p of initialMdPaths) {
+    const payload = readMarkdownFilePayload(p);
+    if (payload) pendingOpenMdFiles.push(payload);
+  }
+}
+
+// Single-instance lock: double-clicking a .md file while Lumina Notes is open
+// forwards the file to the running window instead of spawning a second instance.
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", (_event, commandLine) => {
+    const mdPaths = extractMarkdownPathsFromArgv(commandLine);
+    if (mdPaths.length > 0) {
+      queueOrSendMdFiles(mdPaths);
+    } else if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+}
+
+// macOS: Finder double-click / "Open With" delivers file paths via open-file.
+app.on("open-file", (event, filePath) => {
+  event.preventDefault();
+  if (filePath && MD_EXT_RE.test(filePath)) {
+    queueOrSendMdFiles([filePath]);
+  }
+});
 
 function isDev() {
   // Packaged builds must never wait on Vite (:5173), even if ELECTRON_DEV leaked into the env.
@@ -624,6 +747,27 @@ ipcMain.handle("lumina:get-desktop-prefs", () => ({
   platform: process.platform,
 }));
 
+ipcMain.handle("lumina:consume-pending-md-files", () => {
+  const out = pendingOpenMdFiles;
+  pendingOpenMdFiles = [];
+  return out;
+});
+
+ipcMain.handle("lumina:pick-md-folder", async () => {
+  const owner = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+  const { canceled, filePaths } = await dialog.showOpenDialog(owner, {
+    title: "Import Markdown folder",
+    properties: ["openDirectory"],
+  });
+  if (canceled || !filePaths || filePaths.length === 0) {
+    return { canceled: true, rootFolderName: "", files: [] };
+  }
+  const rootDir = filePaths[0];
+  const rootFolderName = path.basename(rootDir) || "Imported";
+  const files = walkMarkdownFolder(rootDir);
+  return { canceled: false, rootFolderName, files };
+});
+
 /** Turn the sticky strips on/off — opens or closes the window immediately. */
 /** Turn strips on/off from Profile or the tray; keeps both in sync. */
 async function setStickyEnabled(enabled) {
@@ -894,7 +1038,9 @@ app.on("web-contents-created", (_event, contents) => {
   });
 });
 
-app.whenReady().then(boot);
+if (gotSingleInstanceLock) {
+  app.whenReady().then(boot);
+}
 
 app.on("window-all-closed", () => {
   killBackend();

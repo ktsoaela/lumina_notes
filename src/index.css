@@ -40,6 +40,7 @@
   --app-border: #dcd9d2;
   --paper: #ffffff;
   --spine: #547f72;
+  --spine-fg: #ffffff;
   --gutter: #e2ece9;
   --focus: #547f72;
   /* Clay rose — warm danger that sits with sage/stone */
@@ -69,6 +70,7 @@
   --app-border: #2e322e;
   --paper: #161916;
   --spine: #8fb5a6;
+  --spine-fg: #0e110f;
   --gutter: #0e110f;
   --focus: #8fb5a6;
   --danger: #c4917f;
@@ -89,6 +91,7 @@
   --app-border: #ffffff;
   --paper: #000000;
   --spine: #b8e0d0;
+  --spine-fg: #000000;
   --gutter: #111111;
   --focus: #ffffff;
   --sage: #111111;
@@ -169,7 +172,7 @@
   font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: #fff;
+  color: var(--spine-fg);
   transition: filter var(--fluid-duration) var(--fluid-ease),
     transform var(--fluid-duration) var(--fluid-ease);
 }

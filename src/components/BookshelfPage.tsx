@@ -6,6 +6,7 @@ import {
   BookOpen,
   FileDown,
   FileText,
+  FolderUp,
   List,
   Loader2,
   Pencil,
@@ -18,6 +19,11 @@ import {
 import { api } from '../lib/api';
 import type { Bookshelf, Notebook, Page, Section } from '../types';
 import { notebookToMarkdown, downloadText, parseImportedMarkdown, formatBytes } from '../lib/markdownIO';
+import {
+  planMarkdownImport,
+  readBrowserFolderFiles,
+  type IncomingMarkdownFile,
+} from '../lib/markdownFolderImport';
 import {
   DEFAULT_LARGE_FILE_THRESHOLDS,
   estimateUtf8Bytes,
@@ -318,6 +324,7 @@ export default function BookshelfPage({
   const [busy, setBusy] = useState<string | null>(null);
   const [preview, setPreview] = useState<Notebook | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
+  const folderImportRef = useRef<HTMLInputElement>(null);
   const contentsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -580,6 +587,71 @@ export default function BookshelfPage({
     }
   };
 
+  const importFolderPayload = async (
+    rootFolderName: string,
+    files: IncomingMarkdownFile[]
+  ) => {
+    if (!openUnitId) return;
+    const plan = planMarkdownImport(files, rootFolderName);
+    if (!plan) {
+      toast.info('No .md or .markdown files found in that folder.');
+      return;
+    }
+    setBusy('import-folder');
+    try {
+      const stamp = Date.now();
+      const nbId = `nb-${stamp}`;
+      await api.notebooks.create(nbId, plan.bookTitle, openUnitId);
+      let pageCounter = 0;
+      for (let c = 0; c < plan.chapters.length; c += 1) {
+        const chap = plan.chapters[c];
+        const secId = `sec-${stamp}-${c}`;
+        await api.sections.create(secId, nbId, chap.title);
+        for (let p = 0; p < chap.pages.length; p += 1) {
+          const pg = chap.pages[p];
+          const pageId = `page-${stamp}-${pageCounter++}`;
+          await api.pages.create(pageId, secId, pg.title, pg.content);
+        }
+      }
+      await loadNotebooks();
+      onLibraryChanged();
+      toast.success(
+        `Imported "${plan.bookTitle}" (${plan.chapters.length} chapter${plan.chapters.length === 1 ? '' : 's'}, ${plan.totalPages} page${plan.totalPages === 1 ? '' : 's'}).`
+      );
+      onOpenNotebook(nbId, openUnitId);
+    } catch (err) {
+      console.error(err);
+      toast.error('Folder import failed');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleImportFolderClick = async () => {
+    if (!openUnitId) return;
+    if (window.luminaDesktop?.pickMarkdownFolder) {
+      const picked = await window.luminaDesktop.pickMarkdownFolder();
+      if (picked.canceled) return;
+      await importFolderPayload(picked.rootFolderName, picked.files);
+      return;
+    }
+    folderImportRef.current?.click();
+  };
+
+  const onImportFolderInput = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0 || !openUnitId) {
+      e.target.value = '';
+      return;
+    }
+    try {
+      const { rootFolderName, files } = await readBrowserFolderFiles(fileList);
+      await importFolderPayload(rootFolderName, files);
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   const selectBook = (nb: Notebook) => {
     setPreview(nb);
     requestAnimationFrame(() => {
@@ -775,6 +847,28 @@ export default function BookshelfPage({
                     <Upload className="h-3.5 w-3.5" />
                   )}
                   Import MD
+                </button>
+                <input
+                  ref={folderImportRef}
+                  type="file"
+                  multiple
+                  {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
+                  className="hidden"
+                  onChange={onImportFolderInput}
+                />
+                <button
+                  type="button"
+                  disabled={busy === 'import-folder'}
+                  onClick={() => void handleImportFolderClick()}
+                  className="studio-btn"
+                  title="Import a folder of .md files as a Book with Chapters and Pages"
+                >
+                  {busy === 'import-folder' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <FolderUp className="h-3.5 w-3.5" />
+                  )}
+                  Import folder
                 </button>
                 <button
                   type="button"

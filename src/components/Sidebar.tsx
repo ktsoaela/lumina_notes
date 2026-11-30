@@ -876,7 +876,7 @@ const PageRow: React.FC<PageRowProps> = ({
     <div
       className={cn(
         'group flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 transition',
-        isActive && 'bg-[var(--spine)] text-white shadow-sm',
+        isActive && 'bg-[var(--spine)] text-[var(--spine-fg)] shadow-sm',
         isSecondary && !isActive && 'bg-brand-100 text-[var(--spine)] dark:bg-brand-900/40',
         !isActive && !isSecondary && 'hover:bg-[var(--gutter)]',
         beingDragged && 'opacity-40'
@@ -942,7 +942,9 @@ const PageRow: React.FC<PageRowProps> = ({
         }}
         className={cn(
           'rounded p-1 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 @[14rem]/sidebar:opacity-100',
-          isActive ? 'hover:bg-white/15' : 'hover:bg-[var(--paper)]'
+          isActive
+            ? 'hover:bg-[color-mix(in_srgb,var(--spine-fg)_15%,transparent)]'
+            : 'hover:bg-[var(--paper)]'
         )}
         title="Rename page"
         aria-label="Rename page"
@@ -958,7 +960,9 @@ const PageRow: React.FC<PageRowProps> = ({
           }}
           className={cn(
             'rounded p-1 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 @[14rem]/sidebar:opacity-100',
-            isActive ? 'hover:bg-white/15' : 'hover:bg-[var(--paper)]'
+            isActive
+            ? 'hover:bg-[color-mix(in_srgb,var(--spine-fg)_15%,transparent)]'
+            : 'hover:bg-[var(--paper)]'
           )}
           title="Move page to another chapter"
           aria-label="Move page"
@@ -974,7 +978,9 @@ const PageRow: React.FC<PageRowProps> = ({
         }}
         className={cn(
           'hidden rounded p-1 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 @[14rem]/sidebar:inline-flex @[14rem]/sidebar:opacity-100',
-          isActive ? 'hover:bg-white/15' : 'hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40'
+          isActive
+            ? 'hover:bg-[color-mix(in_srgb,var(--spine-fg)_15%,transparent)]'
+            : 'hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40'
         )}
         title="Delete page"
         aria-label="Delete page"

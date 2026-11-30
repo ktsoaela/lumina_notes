@@ -111,6 +111,22 @@
       "output": "release/electron"
     },
     "icon": "src/assets/book_colour_no_outline.png",
+    "fileAssociations": [
+      {
+        "ext": "md",
+        "name": "Markdown Document",
+        "description": "Markdown Document",
+        "role": "Editor",
+        "mimeType": "text/markdown"
+      },
+      {
+        "ext": "markdown",
+        "name": "Markdown Document",
+        "description": "Markdown Document",
+        "role": "Editor",
+        "mimeType": "text/markdown"
+      }
+    ],
     "files": [
       "dist/**/*",
       "electron/**/*",

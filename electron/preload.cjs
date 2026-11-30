@@ -60,4 +60,14 @@ contextBridge.exposeInMainWorld("luminaDesktop", {
     ipcRenderer.on("lumina:sticky-edge", handler);
     return () => ipcRenderer.removeListener("lumina:sticky-edge", handler);
   },
+  /** Native folder picker for importing a directory of .md files as Book/Chapter/Page */
+  pickMarkdownFolder: () => ipcRenderer.invoke("lumina:pick-md-folder"),
+  /** Pull any .md files passed via OS "Open with" / double-click on cold start */
+  consumePendingMdFiles: () => ipcRenderer.invoke("lumina:consume-pending-md-files"),
+  /** Listen for .md files opened from OS Explorer/Finder while app is already running */
+  onOpenMdFiles: (cb) => {
+    const handler = (_event, files) => cb(files);
+    ipcRenderer.on("lumina:open-md-files", handler);
+    return () => ipcRenderer.removeListener("lumina:open-md-files", handler);
+  },
 });

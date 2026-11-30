@@ -64,6 +64,10 @@ import {
   pageToMarkdown,
   parseImportedMarkdown,
 } from './lib/markdownIO';
+import {
+  planMarkdownImport,
+  type IncomingMarkdownFile,
+} from './lib/markdownFolderImport';
 import { isElectronApp } from './lib/platform';
 import {
   detectDownloadTarget,
@@ -881,6 +885,99 @@ export default function App() {
       );
     });
   }, []);
+
+  /** OS "Open with Lumina Notes" / double-click .md file handler (cold start + warm resume). */
+  const importIncomingMdRef = useRef<(files: IncomingMarkdownFile[]) => Promise<void>>(
+    async () => {}
+  );
+  importIncomingMdRef.current = async (files: IncomingMarkdownFile[]) => {
+    if (!auth.user || !activeBookshelfId || files.length === 0) return;
+    const plan = planMarkdownImport(files, null);
+    if (!plan) return;
+    try {
+      const existingBooks = await api.notebooks.list(false, activeBookshelfId);
+      const stamp = Date.now();
+      let book = existingBooks.find(
+        (b) => b.title.trim().toLowerCase() === plan.bookTitle.toLowerCase()
+      );
+      let nbId: string;
+      if (book) {
+        nbId = book.id;
+      } else {
+        nbId = `nb-${stamp}`;
+        await api.notebooks.create(nbId, plan.bookTitle, activeBookshelfId);
+      }
+
+      let firstSecId: string | undefined;
+      let firstPageId: string | undefined;
+      let firstPageTitle = '';
+      let firstPageContent = '';
+      let pageCounter = 0;
+
+      for (let c = 0; c < plan.chapters.length; c += 1) {
+        const chap = plan.chapters[c];
+        const existingSec = book?.sections.find(
+          (s) => s.title.trim().toLowerCase() === chap.title.toLowerCase()
+        );
+        let secId: string;
+        if (existingSec) {
+          secId = existingSec.id;
+        } else {
+          secId = `sec-${stamp}-${c}`;
+          await api.sections.create(secId, nbId, chap.title);
+        }
+        if (!firstSecId) firstSecId = secId;
+
+        for (let p = 0; p < chap.pages.length; p += 1) {
+          const pg = chap.pages[p];
+          const pageId = `page-${stamp}-${pageCounter++}`;
+          await api.pages.create(pageId, secId, pg.title, pg.content);
+          if (!firstPageId) {
+            firstPageId = pageId;
+            firstPageTitle = pg.title;
+            firstPageContent = pg.content;
+          }
+        }
+      }
+
+      await openFromStickyRef.current(
+        nbId,
+        activeBookshelfId,
+        firstSecId,
+        firstPageId,
+        firstPageId ? { title: firstPageTitle, content: firstPageContent } : undefined
+      );
+      toast.success(
+        plan.totalFiles === 1
+          ? `Opened "${files[0].name}"`
+          : `Opened ${plan.totalFiles} Markdown files`
+      );
+    } catch (err) {
+      console.error('Failed to open incoming Markdown file(s)', err);
+      toast.error('Could not open Markdown file');
+    }
+  };
+
+  useEffect(() => {
+    if (!auth.user || !activeBookshelfId) return;
+    const desktop = window.luminaDesktop;
+    if (!desktop) return;
+    let active = true;
+    void desktop.consumePendingMdFiles?.().then((pending) => {
+      if (active && Array.isArray(pending) && pending.length > 0) {
+        void importIncomingMdRef.current(pending);
+      }
+    });
+    const unsub = desktop.onOpenMdFiles?.((files) => {
+      if (active && Array.isArray(files) && files.length > 0) {
+        void importIncomingMdRef.current(files);
+      }
+    });
+    return () => {
+      active = false;
+      unsub?.();
+    };
+  }, [auth.user, activeBookshelfId]);
 
   /** Sticky ↔ main live mirror (IPC each keystroke). */
   useEffect(() => {
